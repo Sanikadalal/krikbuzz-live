@@ -1,7 +1,68 @@
 # Krikbuzz Live
 
-A mobile-first live cricket match centre: live scoreboard, ball-by-ball feed,
-over-by-over predictions with a leaderboard, fan chat with AI moderation, and an
-"Ask the match" box. A ball simulator drives an always-live demo match (`demo`).
+A mobile-first live cricket match centre: live scoreboard, ball-by-ball feed with AI commentary, over-by-over predictions with a leaderboard, fan chat with AI moderation, and an "Ask the match" box that only answers from stored data.
 
-Work in progress for India AI Open Round 2.
+A ball simulator drives an always-live demo match (`demo`, Kochi Tides v Nagpur Comets, both fictional) with a ball every 3 seconds, looping forever.
+
+**Live:** _add the deployed URL here_  ·  **API health:** `<api-url>/api/health`
+
+## Test logins
+
+Demo-only accounts, created on boot from env vars.
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Fan | `fan@krikbuzz.test` | `sample-only` |
+| Admin | `admin@krikbuzz.test` | `admin-sample-only` |
+
+Public signup always creates a fan. Admin is seeded only.
+
+## Run it locally
+
+Needs Node 22+ and Postgres.
+
+```bash
+cp .env.example server/.env        # then fill in DATABASE_URL and JWT_SECRET
+cd server && npm install && npm run dev    # API, WebSocket and simulator on :4000
+
+cd web && npm install
+echo NEXT_PUBLIC_API_URL=http://localhost:4000 > .env.local
+npm run dev                                  # web on :3000
+```
+
+Tests: `cd server && npm test`. Latency and replay check against a running API: `npm run check:realtime` (add `API_URL=...` for a deployed one).
+
+AI keys are optional. With none set, commentary falls back to plain template lines and Ask still works from its rules.
+
+## Contract
+
+`GET /api/health` · `POST /api/auth/signup` · `POST /api/auth/login` · `GET /api/matches` · `GET /api/matches/:id/balls?since=` · `WS /ws?matchId=&since=` · `POST /api/matches/:id/predictions` · `GET /api/matches/:id/leaderboard` · `POST /api/matches/:id/chat` · `POST /api/matches/:id/ask` · `POST /api/matches/:id/simulate` (admin).
+
+Extras the UI uses: `GET /matches/:id`, `/scoreboard`, `/predictions/mine`, `/chat`, `/admin`.
+
+## Feature status
+
+| Item | Status |
+| --- | --- |
+| M1 Auth and roles, enforced on the server | Done |
+| M2 Balls stored with a seq, scoreboard derived from them | Done |
+| M3 WebSocket fan-out, reconnect replay in order | Done (p95 about 6 ms locally, 50 fans) |
+| M4 Predictions, locking, scoring, live leaderboard | Done |
+| M5 Chat, 5 per 10 s rate limit, moderation (422) | Done |
+| M6a AI commentary, never blocking the feed | Done |
+| M6b Ask the match, grounded, refuses what it can't answer | Done |
+| M7 Responsive UI, loading/empty/error states, keyboard and screen reader basics | Done |
+| G1 Redis pub/sub for two hub instances | Not done |
+| G2 AI innings summary | Not done |
+| Bonus: voice Ask | Done (browser speech recognition) |
+| Bonus: wicket push notifications, offline PWA scorecard | Not done (manifest only) |
+
+## Walkthrough answers
+
+- **How a reconnecting fan gets missed balls:** the client sends `since=<last seq>`. The server joins the fan to the room, queues live messages, replays stored balls after that seq in order, then flushes the queue skipping seqs already sent. See `server/src/hub.ts`.
+- **How AI is stopped from inventing stats:** the model only picks a question type from a fixed list. Every number comes from code over stored balls and the answer is templated, with the evidence balls returned. Commentary lines that contain numbers not in the ball facts are discarded. See `server/src/ai/ask.ts` and `server/src/ai/commentary.ts`.
+- **What breaks first at 100,000 fans:** see [ARCHITECTURE.md](ARCHITECTURE.md#what-breaks-first-at-100000-fans).
+
+## AI usage log
+
+_To be written by the author: which AI tools were used, for what, and what was changed by hand._
