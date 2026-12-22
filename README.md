@@ -66,3 +66,11 @@ Extras the UI uses: `GET /matches/:id`, `/scoreboard`, `/predictions/mine`, `/ch
 ## AI usage log
 
 _To be written by the author: which AI tools were used, for what, and what was changed by hand._
+
+## Deploy
+
+1. **Database:** create a free Postgres on Neon or Supabase and copy its connection string. (Render's free Postgres expires after 30 days, so it isn't used.)
+2. **API:** in Render, New → Blueprint, pick this repo. Fill `DATABASE_URL`, `CORS_ORIGIN` (the web URL) and the two AI keys. The schema is created on first boot.
+3. **Web:** import the repo in Vercel with root directory `web`, and set `NEXT_PUBLIC_API_URL` to the Render URL.
+4. **Keep it awake:** Render's free tier sleeps after 15 idle minutes, and the simulator sleeps with it. Point UptimeRobot or cron-job.org at `<api-url>/api/health` every 5 minutes.
+5. **Check:** `API_URL=<api-url> npm run check:realtime` in `server/`.
