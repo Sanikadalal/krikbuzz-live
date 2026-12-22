@@ -14,7 +14,7 @@ async function seedMatches(): Promise<void> {
   await q(`INSERT INTO sim_state (match_id, paused, interval_ms) VALUES ('demo', false, $1) ON CONFLICT (match_id) DO NOTHING`, [config.sim.defaultIntervalMs]);
   // Placeholder fixtures so the matches screen has an Up next and a Finished list.
   await q(`INSERT INTO matches (id, home_code, away_code, bat_first, status, starts_at) VALUES
-             ('fixture-1','NAG','KOC','NAG','upcoming', now() + interval '1 day')
+             ('fixture-1','NAG','KOC','NAG','upcoming', date_trunc('day', now() + interval '1 day') + interval '10 hours')
            ON CONFLICT (id) DO NOTHING`);
   await q(`INSERT INTO matches (id, home_code, away_code, bat_first, status, starts_at, result_text) VALUES
              ('fixture-0','KOC','NAG','KOC','finished', now() - interval '2 days', 'Kochi Tides won by 4 wickets')
