@@ -21,14 +21,14 @@ const between = (rng: Rng, lo: number, hi: number): number => lo + rng() * (hi -
  * own, so a restart (or a second deploy) picks up exactly where the table left off.
  * After the second innings ends, the next call starts a fresh game, so the demo never stops.
  */
-export function nextBall(balls: Ball[], match: MatchRow, rng: Rng = Math.random): BallInput {
+export function nextBall(balls: Ball[], match: MatchRow, rng: Rng = Math.random, newGame = false): BallInput {
   const board = computeScoreboard(balls, match);
   const lastCard = board.innings_cards[board.innings_cards.length - 1];
 
   let game = board.game;
   let innings = board.innings;
   let fresh = balls.length === 0;
-  if (!fresh && board.complete) {
+  if (!fresh && (board.complete || newGame)) {
     game += 1;
     innings = 1;
     fresh = true;

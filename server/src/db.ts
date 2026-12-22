@@ -95,7 +95,8 @@ CREATE TABLE IF NOT EXISTS moderation_log (
 CREATE TABLE IF NOT EXISTS sim_state (
   match_id    TEXT PRIMARY KEY REFERENCES matches(id),
   paused      BOOLEAN NOT NULL DEFAULT false,
-  interval_ms INTEGER NOT NULL DEFAULT 3000
+  interval_ms INTEGER NOT NULL DEFAULT 3000,
+  restart_requested BOOLEAN NOT NULL DEFAULT false
 );
 `;
 
