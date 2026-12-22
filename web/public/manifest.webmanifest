@@ -1,0 +1,10 @@
+{
+  "name": "Krikbuzz Live",
+  "short_name": "Krikbuzz",
+  "description": "Live cricket match centre: every ball as it lands.",
+  "start_url": "/matches",
+  "display": "standalone",
+  "background_color": "#D3E9FE",
+  "theme_color": "#6CB8F8",
+  "icons": [{ "src": "/img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
