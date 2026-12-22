@@ -10,8 +10,9 @@
     "dev": "node --env-file=.env --import tsx --watch src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "test": "node --import tsx --test test/*.test.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "test": "DATABASE_URL=postgres://unused JWT_SECRET=test-only node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check:realtime": "node --import tsx scripts/realtime-check.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -1,0 +1,117 @@
+import { config } from '../config.js';
+
+export interface GenOptions {
+  system: string;
+  prompt: string;
+  /** Ask the model for a JSON object. */
+  json?: boolean;
+  maxTokens?: number;
+  /** High priority calls (moderation, ask) may use the whole per-minute budget; commentary only part of it. */
+  priority?: 'high' | 'low';
+}
+export interface GenResult {
+  text: string;
+  provider: 'gemini' | 'groq';
+}
+
+// Free tiers have small quotas, so every call goes through a per-minute budget.
+const calls: number[] = [];
+function takeBudget(priority: 'high' | 'low'): boolean {
+  const now = Date.now();
+  while (calls.length && now - calls[0]! > 60_000) calls.shift();
+  const cap = priority === 'high' ? config.ai.maxCallsPerMinute : Math.floor(config.ai.maxCallsPerMinute * 0.6);
+  if (calls.length >= cap) return false;
+  calls.push(now);
+  return true;
+}
+
+// After three failures in a row a provider is skipped for 30 seconds instead of burning the timeout every ball.
+const breaker: Record<string, { fails: number; until: number }> = {
+  gemini: { fails: 0, until: 0 },
+  groq: { fails: 0, until: 0 },
+};
+const ok = (p: string) => (breaker[p]!.fails = 0);
+const fail = (p: string) => {
+  const b = breaker[p]!;
+  if (++b.fails >= 3) b.until = Date.now() + 30_000;
+};
+
+async function withTimeout<T>(ms: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    return await run(ctl.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function gemini(o: GenOptions, signal: AbortSignal): Promise<string> {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${config.ai.geminiModel}:generateContent`,
+    {
+      method: 'POST',
+      signal,
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': config.ai.geminiKey! },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: o.system }] },
+        contents: [{ role: 'user', parts: [{ text: o.prompt }] }],
+        generationConfig: {
+          temperature: 0.4,
+          maxOutputTokens: o.maxTokens ?? 120,
+          ...(o.json ? { responseMimeType: 'application/json' } : {}),
+        },
+      }),
+    },
+  );
+  if (!res.ok) throw new Error(`gemini ${res.status}`);
+  const data: any = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (typeof text !== 'string' || !text.trim()) throw new Error('gemini empty');
+  return text.trim();
+}
+
+async function groq(o: GenOptions, signal: AbortSignal): Promise<string> {
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    signal,
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${config.ai.groqKey}` },
+    body: JSON.stringify({
+      model: config.ai.groqModel,
+      temperature: 0.4,
+      max_tokens: o.maxTokens ?? 120,
+      messages: [{ role: 'system', content: o.system }, { role: 'user', content: o.prompt }],
+      ...(o.json ? { response_format: { type: 'json_object' } } : {}),
+    }),
+  });
+  if (!res.ok) throw new Error(`groq ${res.status}`);
+  const data: any = await res.json();
+  const text = data?.choices?.[0]?.message?.content;
+  if (typeof text !== 'string' || !text.trim()) throw new Error('groq empty');
+  return text.trim();
+}
+
+/**
+ * Gemini first, Groq second, then null. Never throws and never waits longer than the timeout
+ * per provider, so callers can always fall back to a plain line. The live feed never awaits this.
+ */
+export async function generate(o: GenOptions): Promise<GenResult | null> {
+  if (!takeBudget(o.priority ?? 'high')) return null;
+  const chain: Array<['gemini' | 'groq', boolean, typeof gemini]> = [
+    ['gemini', !!config.ai.geminiKey, gemini],
+    ['groq', !!config.ai.groqKey, groq],
+  ];
+  for (const [name, enabled, run] of chain) {
+    if (!enabled || Date.now() < breaker[name]!.until) continue;
+    try {
+      const text = await withTimeout(config.ai.timeoutMs, (signal) => run(o, signal));
+      ok(name);
+      return { text, provider: name };
+    } catch {
+      fail(name);
+    }
+  }
+  return null;
+}
+
+export const aiConfigured = (): boolean => !!(config.ai.geminiKey || config.ai.groqKey);
