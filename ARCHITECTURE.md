@@ -13,7 +13,7 @@
  └───────────────────────────────┬───────────────────────────────────────┘
                                  ▼
                        Postgres (source of truth)
-          Gemini → Groq → template line (commentary, moderation, Ask intent)
+          Gemini → OpenAI-compatible fallback → template line (commentary, moderation, Ask intent)
 ```
 
 ## Data model

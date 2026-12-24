@@ -11,7 +11,7 @@ export interface GenOptions {
 }
 export interface GenResult {
   text: string;
-  provider: 'gemini' | 'groq';
+  provider: 'gemini' | 'fallback';
 }
 
 // Free tiers have small quotas, so every call goes through a per-minute budget.
@@ -28,7 +28,7 @@ function takeBudget(priority: 'high' | 'low'): boolean {
 // After three failures in a row a provider is skipped for 30 seconds instead of burning the timeout every ball.
 const breaker: Record<string, { fails: number; until: number }> = {
   gemini: { fails: 0, until: 0 },
-  groq: { fails: 0, until: 0 },
+  fallback: { fails: 0, until: 0 },
 };
 const ok = (p: string) => (breaker[p]!.fails = 0);
 const fail = (p: string) => {
@@ -71,35 +71,35 @@ async function gemini(o: GenOptions, signal: AbortSignal): Promise<string> {
   return text.trim();
 }
 
-async function groq(o: GenOptions, signal: AbortSignal): Promise<string> {
-  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+async function fallback(o: GenOptions, signal: AbortSignal): Promise<string> {
+  const res = await fetch(`${config.ai.fallbackBaseUrl.replace(/\/+$/, '')}/chat/completions`, {
     method: 'POST',
     signal,
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${config.ai.groqKey}` },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${config.ai.fallbackKey}` },
     body: JSON.stringify({
-      model: config.ai.groqModel,
+      model: config.ai.fallbackModel,
       temperature: 0.4,
       max_tokens: o.maxTokens ?? 120,
       messages: [{ role: 'system', content: o.system }, { role: 'user', content: o.prompt }],
       ...(o.json ? { response_format: { type: 'json_object' } } : {}),
     }),
   });
-  if (!res.ok) throw new Error(`groq ${res.status}`);
+  if (!res.ok) throw new Error(`fallback ${res.status}`);
   const data: any = await res.json();
   const text = data?.choices?.[0]?.message?.content;
-  if (typeof text !== 'string' || !text.trim()) throw new Error('groq empty');
+  if (typeof text !== 'string' || !text.trim()) throw new Error('fallback empty');
   return text.trim();
 }
 
 /**
- * Gemini first, Groq second, then null. Never throws and never waits longer than the timeout
+ * Gemini first, the OpenAI-compatible fallback second, then null. Never throws and never waits longer than the timeout
  * per provider, so callers can always fall back to a plain line. The live feed never awaits this.
  */
 export async function generate(o: GenOptions): Promise<GenResult | null> {
   if (!takeBudget(o.priority ?? 'high')) return null;
-  const chain: Array<['gemini' | 'groq', boolean, typeof gemini]> = [
+  const chain: Array<['gemini' | 'fallback', boolean, typeof gemini]> = [
     ['gemini', !!config.ai.geminiKey, gemini],
-    ['groq', !!config.ai.groqKey, groq],
+    ['fallback', !!config.ai.fallbackKey, fallback],
   ];
   for (const [name, enabled, run] of chain) {
     if (!enabled || Date.now() < breaker[name]!.until) continue;
@@ -114,4 +114,4 @@ export async function generate(o: GenOptions): Promise<GenResult | null> {
   return null;
 }
 
-export const aiConfigured = (): boolean => !!(config.ai.geminiKey || config.ai.groqKey);
+export const aiConfigured = (): boolean => !!(config.ai.geminiKey || config.ai.fallbackKey);

@@ -23,8 +23,11 @@ export const config = {
   ai: {
     geminiKey: process.env.GEMINI_API_KEY,
     geminiModel: process.env.GEMINI_MODEL ?? 'gemini-2.0-flash',
-    groqKey: process.env.GROQ_API_KEY,
-    groqModel: process.env.GROQ_MODEL ?? 'llama-3.1-8b-instant',
+    // Second provider: any OpenAI-compatible chat endpoint (Groq by default, or NVIDIA NIM, OpenRouter...).
+    // The old GROQ_* names still work.
+    fallbackKey: process.env.FALLBACK_AI_KEY ?? process.env.GROQ_API_KEY,
+    fallbackBaseUrl: process.env.FALLBACK_AI_BASE_URL ?? 'https://api.groq.com/openai/v1',
+    fallbackModel: process.env.FALLBACK_AI_MODEL ?? process.env.GROQ_MODEL ?? 'llama-3.1-8b-instant',
     timeoutMs: Number(process.env.AI_TIMEOUT_MS ?? 2500),
     // Hard cap on AI calls per minute so the free tiers last. Over budget = plain line.
     maxCallsPerMinute: Number(process.env.AI_MAX_CALLS_PER_MIN ?? 12),

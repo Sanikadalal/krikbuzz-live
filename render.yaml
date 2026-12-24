@@ -28,5 +28,9 @@ services:
         value: admin-sample-only
       - key: GEMINI_API_KEY
         sync: false
-      - key: GROQ_API_KEY
+      - key: FALLBACK_AI_KEY
+        sync: false
+      - key: FALLBACK_AI_BASE_URL
+        sync: false
+      - key: FALLBACK_AI_MODEL
         sync: false
