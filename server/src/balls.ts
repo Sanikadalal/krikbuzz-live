@@ -71,33 +71,26 @@ export function toMessage(b: Ball, legalBefore: number, commentary: string, sour
 export async function appendBall(
   matchId: string, input: BallInput, plainLine: string,
 ): Promise<{ ball: Ball; legalBefore: number }> {
-  const c = await pool.connect();
-  try {
-    await c.query('BEGIN');
-    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [matchId]);
-    const { rows: s } = await c.query('SELECT COALESCE(MAX(seq), 0) + 1 AS seq FROM balls WHERE match_id = $1', [matchId]);
-    const seq: number = s[0].seq;
-    const { rows: lb } = await c.query(
-      'SELECT COUNT(*)::int AS n FROM balls WHERE match_id=$1 AND game=$2 AND innings=$3 AND legal',
-      [matchId, input.game, input.innings],
-    );
-    const { rows } = await c.query(
-      `INSERT INTO balls (match_id, seq, game, innings, over, legal, striker, non_striker, bowler, bat_runs,
-         extra_type, extra_runs, wicket, dismissal, shot_angle, shot_dist)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
-      [matchId, seq, input.game, input.innings, input.over, input.legal, input.striker, input.nonStriker,
-        input.bowler, input.batRuns, input.extraType, input.extraRuns, input.wicket,
-        input.dismissal ? JSON.stringify(input.dismissal) : null, input.shotAngle, input.shotDist],
-    );
-    await c.query('INSERT INTO commentary (match_id, seq, text, source) VALUES ($1,$2,$3,$4)', [matchId, seq, plainLine, 'plain']);
-    await c.query('COMMIT');
-    return { ball: rowToBall(rows[0]), legalBefore: lb[0].n };
-  } catch (e) {
-    await c.query('ROLLBACK').catch(() => {});
-    throw e;
-  } finally {
-    c.release();
-  }
+  // One statement, so one round trip to the database (the API and Postgres can be far apart).
+  // A single statement is its own transaction: the xact lock is held until it commits, the ball and
+  // its plain commentary line land together, and the (match_id, seq) key rejects any duplicate seq.
+  const { rows } = await q(
+    `WITH lock AS (SELECT pg_advisory_xact_lock(hashtext($1::text))),
+          next AS (SELECT COALESCE(MAX(seq), 0) + 1 AS seq FROM balls, lock WHERE match_id = $1),
+          lb AS (SELECT COUNT(*)::int AS n FROM balls, lock
+                  WHERE match_id = $1 AND game = $2 AND innings = $3 AND legal),
+          ins AS (
+            INSERT INTO balls (match_id, seq, game, innings, over, legal, striker, non_striker, bowler, bat_runs,
+                               extra_type, extra_runs, wicket, dismissal, shot_angle, shot_dist)
+            SELECT $1, next.seq, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15 FROM next
+            RETURNING *),
+          com AS (INSERT INTO commentary (match_id, seq, text, source) SELECT $1, seq, $16, 'plain' FROM ins)
+     SELECT ins.*, lb.n AS legal_before FROM ins, lb`,
+    [matchId, input.game, input.innings, input.over, input.legal, input.striker, input.nonStriker,
+      input.bowler, input.batRuns, input.extraType, input.extraRuns, input.wicket,
+      input.dismissal ? JSON.stringify(input.dismissal) : null, input.shotAngle, input.shotDist, plainLine],
+  );
+  return { ball: rowToBall(rows[0]), legalBefore: rows[0].legal_before };
 }
 
 /** All balls of the latest game, oldest first. Everything the scoreboard needs. */
