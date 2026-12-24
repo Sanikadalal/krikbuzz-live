@@ -80,14 +80,13 @@ export function LiveProvider({ matchId, children }: { matchId: string; children:
       setScore(sb.data);
       if (lb.ok) setLeaderboard(lb.data.leaderboard);
       if (ch.ok) setChat(ch.data.messages);
+      // The screen can draw from the scoreboard alone. The socket replays anything after this seq,
+      // and the older balls for the feed load in the background, merged by seq so order never breaks.
+      lastSeq.current = sb.data.lastSeq;
       const from = Math.max(0, sb.data.lastSeq - 40);
-      const recent = await api<{ balls: BallMsg[] }>(`/matches/${matchId}/balls?since=${from}`);
-      if (recent.ok) {
-        addBalls(recent.data.balls);
-        lastSeq.current = recent.data.balls.at(-1)?.seq ?? sb.data.lastSeq;
-      } else {
-        lastSeq.current = sb.data.lastSeq;
-      }
+      void api<{ balls: BallMsg[] }>(`/matches/${matchId}/balls?since=${from}&limit=40`).then((recent) => {
+        if (!closed && recent.ok) addBalls(recent.data.balls);
+      });
       return true;
     }
 

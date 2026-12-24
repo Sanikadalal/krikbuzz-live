@@ -25,11 +25,13 @@ function PredictScreen() {
   const [open, setOpen] = useState<Open | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
 
   const load = useCallback(async () => {
     if (!token) return;
     const r = await api<{ predictions: Mine[]; open: Open | null }>(`/matches/${matchId}/predictions/mine`, { token });
     if (r.ok) { setMine(r.data.predictions); setOpen(r.data.open); }
+    setReady(true);
   }, [token, matchId]);
   // Reload when the score moves so settled calls turn into points without a refresh.
   useEffect(() => { void load(); }, [load, score?.lastSeq, score?.predictOver]);
@@ -52,7 +54,8 @@ function PredictScreen() {
     await load();
   }
 
-  const tooLate = !open || overNo === null;
+  // Until the fan's own data arrives, trust the scoreboard instead of flashing "no call open".
+  const tooLate = ready ? !open || overNo === null : board.predictOver === null;
   return (
     <main className="screen">
       <div className="pred-top">
@@ -85,7 +88,7 @@ function PredictScreen() {
             })}
           </div>
           <div className="lock-area" aria-live="polite">
-            <button type="button" className="btn" disabled={locked || busy} onClick={lock} style={{ background: locked ? 'var(--line)' : 'var(--navy)', color: locked ? 'var(--navy)' : '#fff' }}>
+            <button type="button" className="btn" disabled={locked || busy || !ready} onClick={lock} style={{ background: locked ? 'var(--line)' : 'var(--navy)', color: locked ? 'var(--navy)' : '#fff' }}>
               {locked ? `Locked in: ${LABEL[call!.bucket]} runs` : busy ? 'Locking in…' : `Lock in ${LABEL[BUCKETS[pick]!]} runs`}
             </button>
             <p className="help">{error ?? (locked ? `Points land when over ${overNo} ends.` : 'One call per over, and it can’t be changed.')}</p>

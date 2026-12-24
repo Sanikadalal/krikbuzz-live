@@ -1,34 +1,12 @@
-'use client';
-import { useParams, usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import CatchUp from '@/components/CatchUp';
-import TabBar from '@/components/TabBar';
-import { LiveProvider, useLive } from '@/lib/live';
+import MatchShell from '@/components/MatchShell';
 
-function Shell({ children }: { children: ReactNode }) {
-  const { matchId, connection, retryIn, retryNow, catchUp, dismissCatchUp, score } = useLive();
-  const path = usePathname();
-  const wicket = path.endsWith('/wicket');
-  return (
-    <>
-      {connection === 'reconnecting' && (
-        <div className="banner" role="status">
-          <span>Reconnecting{retryIn > 0 ? `, trying again in ${retryIn}s` : '…'}</span>
-          <button onClick={retryNow}>Try now</button>
-        </div>
-      )}
-      {children}
-      {!wicket && <TabBar matchId={matchId} />}
-      {catchUp && <CatchUp data={catchUp} now={score} onClose={dismissCatchUp} />}
-    </>
-  );
+// Every screen is client rendered from the socket, so the match pages are prebuilt. Switching tabs
+// then needs no server round trip. Ids not listed here still render on demand.
+export function generateStaticParams() {
+  return ['demo', 'fixture-0', 'fixture-1'].map((id) => ({ id }));
 }
 
 export default function MatchLayout({ children }: { children: ReactNode }) {
-  const { id } = useParams<{ id: string }>();
-  return (
-    <LiveProvider matchId={id}>
-      <Shell>{children}</Shell>
-    </LiveProvider>
-  );
+  return <MatchShell>{children}</MatchShell>;
 }
