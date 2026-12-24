@@ -30,6 +30,7 @@ const breaker: Record<string, { fails: number; until: number }> = {
   gemini: { fails: 0, until: 0 },
   fallback: { fails: 0, until: 0 },
 };
+const lastWarn: Record<string, number> = { gemini: 0, fallback: 0 };
 const ok = (p: string) => (breaker[p]!.fails = 0);
 const fail = (p: string) => {
   const b = breaker[p]!;
@@ -107,8 +108,13 @@ export async function generate(o: GenOptions): Promise<GenResult | null> {
       const text = await withTimeout(config.ai.timeoutMs, (signal) => run(o, signal));
       ok(name);
       return { text, provider: name };
-    } catch {
+    } catch (e) {
       fail(name);
+      // Status or error name only, never the key. Logged at most once a minute per provider.
+      if (Date.now() - lastWarn[name]! > 60_000) {
+        lastWarn[name] = Date.now();
+        console.warn(`ai ${name} failed: ${e instanceof Error ? e.message : 'error'}`);
+      }
     }
   }
   return null;

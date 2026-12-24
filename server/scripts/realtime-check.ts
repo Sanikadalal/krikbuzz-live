@@ -11,7 +11,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Ball = { type: string; seq: number };
 
 function listen(since?: number) {
-  const seqs: number[] = [];
+  let seqs: number[] = [];
   const lat: number[] = [];
   const sock = new WebSocket(ws(`/ws?matchId=demo${since === undefined ? '' : `&since=${since}`}`));
   sock.on('message', (raw) => {
@@ -20,7 +20,7 @@ function listen(since?: number) {
     seqs.push(m.seq);
     if (m.ts) lat.push(Date.now() - Date.parse(m.ts));
   });
-  return { sock, seqs, lat };
+  return { sock, get seqs() { return seqs; }, set seqs(v: number[]) { seqs = v; }, lat };
 }
 
 const fail = (msg: string): never => {
@@ -32,6 +32,9 @@ const fans = Array.from({ length: FANS }, () => listen());
 console.log(`${FANS} fans connected, listening ${SECONDS}s...`);
 await sleep(SECONDS * 1000);
 
+// Sockets open over a second or so on a slow link. Only compare balls every fan was connected for.
+const joined = Math.max(...fans.map((f) => f.seqs[0] ?? Infinity));
+for (const f of fans) f.seqs = f.seqs.filter((s) => s >= joined);
 const lengths = new Set(fans.map((f) => f.seqs.length));
 const all = fans.flatMap((f) => f.lat).sort((a, b) => a - b);
 const p95 = all[Math.floor(all.length * 0.95)] ?? 0;
