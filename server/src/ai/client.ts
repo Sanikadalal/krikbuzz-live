@@ -59,7 +59,8 @@ async function gemini(o: GenOptions, signal: AbortSignal): Promise<string> {
         contents: [{ role: 'user', parts: [{ text: o.prompt }] }],
         generationConfig: {
           temperature: 0.4,
-          maxOutputTokens: o.maxTokens ?? 120,
+          // Newer Gemini models may think first, and thinking counts against this limit.
+          maxOutputTokens: Math.max(o.maxTokens ?? 120, 400),
           ...(o.json ? { responseMimeType: 'application/json' } : {}),
         },
       }),
