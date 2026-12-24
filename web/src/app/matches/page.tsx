@@ -11,7 +11,7 @@ function when(iso: string | null): [string, string] {
   if (!iso) return ['', ''];
   const d = new Date(iso);
   const day = d.toDateString() === new Date().toDateString() ? 'Today' : d.toDateString() === new Date(Date.now() + 864e5).toDateString() ? 'Tomorrow' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  return [day, d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })];
+  return [day, d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })];
 }
 
 export default function Matches() {
