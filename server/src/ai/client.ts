@@ -80,7 +80,9 @@ async function fallback(o: GenOptions, signal: AbortSignal): Promise<string> {
     body: JSON.stringify({
       model: config.ai.fallbackModel,
       temperature: 0.4,
-      max_tokens: o.maxTokens ?? 120,
+      max_tokens: Math.max(o.maxTokens ?? 120, config.ai.fallbackMaxTokens),
+      // OpenRouter: keep reasoning models short. Other providers ignore this.
+      reasoning: { effort: 'low' },
       messages: [{ role: 'system', content: o.system }, { role: 'user', content: o.prompt }],
       ...(o.json ? { response_format: { type: 'json_object' } } : {}),
     }),

@@ -5,6 +5,7 @@ services:
     name: krikbuzz-api
     runtime: node
     plan: free
+    region: singapore   # same region as the Neon database; every ball is a database round trip
     rootDir: server
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
