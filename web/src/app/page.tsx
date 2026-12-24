@@ -36,7 +36,7 @@ export default function SignIn() {
   }
 
   return (
-    <main className="signin">
+    <main className={`signin${mode === 'up' ? ' up' : ''}`}>
       <Image className="signin-ground" src="/img/ground.webp" alt="" width={690} height={849} priority />
       <div className="signin-veil" />
       <Image className="signin-ball" src="/img/ball.webp" alt="Red leather cricket ball" width={300} height={300} priority />
