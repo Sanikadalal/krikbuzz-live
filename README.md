@@ -66,7 +66,27 @@ Extras the UI uses: `GET /matches/:id`, `/scoreboard`, `/predictions/mine`, `/ch
 
 ## AI usage log
 
-_To be written by the author: which AI tools were used, for what, and what was changed by hand._
+**AI inside the product**
+
+| Feature | Provider chain | What the AI is allowed to do |
+|---|---|---|
+| Ball commentary | Gemini, then an OpenAI-compatible fallback (OpenRouter), then a plain template line | Word one ball from that ball's data only. Never blocks the feed. |
+| Ask the match | Same chain | Classify the question into an intent. Every number in the answer is computed by code over stored balls. Questions the data can't answer are refused. |
+| Chat moderation | Same chain, plus a local word check | Flag abuse. Flagged messages get HTTP 422. |
+| Innings summary | Same chain | Word one headline. The three highlights are computed from stored balls. |
+
+Guardrails: `lineIsGrounded()` discards any AI line containing a number, ordinal or milestone word that is not in the supplied facts. There is a per-minute call budget and a circuit breaker, so a slow or failing provider falls through to the plain template and the feed never waits. On the free tier a good share of lines are plain template lines, and the summary panel says which kind it is showing.
+
+**AI used while building**
+
+An AI coding assistant helped write and refactor code, tests and docs in this repo, and drafted the first pass of several screens from the design. It was directed step by step, and each change was run, tested and reviewed before commit.
+
+What was decided or fixed by hand:
+- Stack, hosting (Render API, Neon database, Vercel web) and the free-provider AI chain.
+- Using Neon's unpooled connection, because the simulator's leader lock needs a session-level connection.
+- Chasing realtime latency from 1340 ms p95 down to about 220 ms (single-statement ball insert, API moved to Singapore), measured with `server/scripts/realtime-check.ts`.
+- Rejecting AI-worded lines that invent numbers, and keeping all stats in code.
+- Matching the Day design: shell width, time format, sign-in layout, and other fixes found by testing on a phone-sized screen.
 
 ## Deploy
 
