@@ -11,6 +11,7 @@ import { computeScoreboard } from './scoreboard.js';
 import { scoreboardFor } from './state.js';
 import { TEAMS } from './teams.js';
 import { askMatch } from './ai/ask.js';
+import { summariseInnings } from './ai/summary.js';
 import { aiConfigured } from './ai/client.js';
 import { bowlOne, getSimState, updateSimState } from './sim/loop.js';
 
@@ -145,6 +146,18 @@ api.post('/matches/:id/chat', requireAuth, h(async (req, res) => {
   const message = { id: rows[0].id, text: p.data.text, ts: rows[0].created_at, user: { id: req.user!.id, name: req.user!.name } };
   hub.broadcast(m.id, { type: 'chat', message });
   res.status(201).json({ message });
+}));
+
+/** G2: highlights are computed from stored balls; the model only words the headline and is checked against them. */
+api.get('/matches/:id/summary', h(async (req, res) => {
+  const m = await matchOr404(req, res);
+  if (!m) return;
+  const balls = await currentGameBalls(m.id);
+  const board = computeScoreboard(balls, m);
+  const want = Number(req.query.innings) || board.innings;
+  const card = board.innings_cards.find((c) => c.innings === want);
+  if (!card || card.legalBalls === 0) return res.status(404).json({ error: 'no_innings', message: 'That innings has no balls yet.' });
+  res.json(await summariseInnings(card, balls, card.ended));
 }));
 
 const askSchema = z.object({ question: z.string().trim().min(1).max(300) });

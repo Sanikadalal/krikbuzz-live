@@ -110,6 +110,10 @@ export function LiveProvider({ matchId, children }: { matchId: string; children:
             lastSeq.current = m.seq;
             addBalls([m]);
             replaying?.push(m);
+            // Live wickets only, never the replay after a reconnect, and only when the tab is in the background.
+            if (!replaying && m.v === 'W' && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+              new Notification('Wicket!', { body: m.commentary, tag: `w${m.seq}` });
+            }
             break;
           }
           case 'score':

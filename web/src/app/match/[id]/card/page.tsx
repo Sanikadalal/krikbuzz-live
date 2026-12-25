@@ -1,6 +1,7 @@
 'use client';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '@/lib/api';
 import Crest from '@/components/Crest';
 import Gate from '@/components/Gate';
 import { useLive } from '@/lib/live';
@@ -15,6 +16,13 @@ function CardScreen() {
   const [pick, setPick] = useState<number | null>(null);
   const idx = pick ?? cards.length - 1;
   const inn = cards[idx]!;
+  const [sum, setSum] = useState<{ headline: string; highlights: string[]; source: string } | null | 'error'>(null);
+  useEffect(() => {
+    let live = true;
+    setSum(null);
+    api(`/matches/${score!.matchId}/summary?innings=${inn.innings}`).then((r) => { if (live) setSum(r.ok ? r.data : 'error'); });
+    return () => { live = false; };
+  }, [score, inn.innings]);
   const notOut = inn.batting.filter((b) => !b.out && !inn.ended).map((b) => b.name);
 
   return (
@@ -33,6 +41,17 @@ function CardScreen() {
           </button>
         ))}
       </div>
+
+      <section className="sheet card" aria-label="Innings summary" aria-live="polite">
+        <h2 className="h-sec" style={{ margin: '0 0 8px', fontSize: 17 }}>Innings summary</h2>
+        {sum === null && <div className="skel" style={{ height: 76, borderRadius: 16 }} role="status" aria-label="Loading summary" />}
+        {sum === 'error' && <p style={{ color: 'var(--quiet)' }}>No summary yet. It appears once balls are bowled.</p>}
+        {sum && sum !== 'error' && (<>
+          <p style={{ fontWeight: 600 }}>{sum.headline}</p>
+          <ul style={{ margin: '8px 0 0', paddingLeft: 18, color: 'var(--quiet)' }}>{sum.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
+          <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--quiet)' }}>{sum.source === 'plain' ? 'Built from the scorecard.' : 'Worded by AI from the scorecard numbers.'}</p>
+        </>)}
+      </section>
 
       <section className="sheet card" aria-label="Batting">
         <table className="t">

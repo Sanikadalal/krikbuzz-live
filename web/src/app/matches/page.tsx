@@ -15,6 +15,8 @@ function when(iso: string | null): [string, string] {
 }
 
 export default function Matches() {
+  const [alerts, setAlerts] = useState<NotificationPermission | 'unsupported'>('unsupported');
+  useEffect(() => { if ('Notification' in window) setAlerts(Notification.permission); }, []);
   const { user, token, signOut } = useAuth();
   const [matches, setMatches] = useState<MatchSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -108,6 +110,11 @@ export default function Matches() {
         </section>
       )}
 
+      {alerts !== 'unsupported' && (
+        <button className="link-btn" style={{ margin: '24px auto 0' }} disabled={alerts !== 'default'} onClick={() => Notification.requestPermission().then((p) => setAlerts(p))}>
+          {alerts === 'granted' ? 'Wicket alerts are on' : alerts === 'denied' ? 'Wicket alerts are blocked in this browser' : 'Turn on wicket alerts'}
+        </button>
+      )}
       {user && <button className="link-btn" style={{ margin: '24px auto 0' }} onClick={signOut}>Sign out ({user.name})</button>}
       {user?.role === 'admin' && <Link href="/admin" className="link-btn" style={{ margin: '0 auto' }}>Match control</Link>}
     </main>

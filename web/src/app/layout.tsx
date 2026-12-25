@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Sora } from 'next/font/google';
 import { AuthProvider } from '@/lib/auth';
+import Offline from '@/components/Offline';
 import './globals.css';
 
 const sora = Sora({ subsets: ['latin'], variable: '--font-sora', weight: ['400', '600', '700', '800'] });
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={`${sora.variable} ${inter.variable}`}>
       <body>
+        <Offline />
         <AuthProvider>
           <div className="app">{children}</div>
         </AuthProvider>
