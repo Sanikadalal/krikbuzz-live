@@ -4,7 +4,7 @@ A mobile-first live cricket match centre: live scoreboard, ball-by-ball feed wit
 
 A ball simulator drives an always-live demo match (`demo`, Kochi Tides v Nagpur Comets, both fictional) with a ball every 3 seconds, looping forever.
 
-**Live:** _add the deployed URL here_  ·  **API health:** `<api-url>/api/health`
+**Live:** https://krikbuzz.sanikadalal.xyz  ·  **API:** https://krikbuzz-api-4b9a.onrender.com  ·  **API health:** https://krikbuzz-api-4b9a.onrender.com/api/health
 
 ## Test logins
 
