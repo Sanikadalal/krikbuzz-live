@@ -53,9 +53,10 @@ Extras the UI uses: `GET /matches/:id`, `/scoreboard`, `/predictions/mine`, `/ch
 | M6b Ask the match, grounded, refuses what it can't answer | Done |
 | M7 Responsive UI, loading/empty/error states, keyboard and screen reader basics | Done |
 | G1 Redis pub/sub for two hub instances | Not done |
-| G2 AI innings summary | Not done |
+| G2 AI innings summary | Done: `GET /api/matches/:id/summary`. Three highlights are computed from stored balls; the model only words the headline and it is discarded if it adds a number not in the facts |
 | Bonus: voice Ask | Done (browser speech recognition) |
-| Bonus: wicket push notifications, offline PWA scorecard | Not done (manifest only) |
+| Bonus: wicket alerts | Done as browser notifications while the app is open in a background tab. Not server web-push, so nothing arrives with the browser closed |
+| Bonus: offline PWA scorecard | Done: manifest plus a service worker that keeps the shell and last scoreboard (network first) |
 
 ## Walkthrough answers
 

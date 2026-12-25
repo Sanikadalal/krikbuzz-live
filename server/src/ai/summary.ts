@@ -21,7 +21,7 @@ const cache = new Map<string, InningsSummary>();
 export function highlightsFor(card: InningsCard, balls: Ball[]): string[] {
   const out: string[] = [];
   const top = [...card.batting].sort((a, b) => b.r - a.r)[0];
-  if (top && top.b > 0) out.push(`${surname(top.name)} top-scored with ${top.r} off ${top.b}, with ${top.fours} fours and ${top.sixes} sixes.`);
+  if (top && top.b > 0) out.push(`${surname(top.name)} top-scored with ${top.r} off ${top.b}, with ${top.fours} ${top.fours === 1 ? 'four' : 'fours'} and ${top.sixes} ${top.sixes === 1 ? 'six' : 'sixes'}.`);
   const bowl = [...card.bowling].filter((b) => b.legal > 0).sort((a, b) => b.w - a.w || a.econ - b.econ)[0];
   if (bowl) out.push(`${surname(bowl.name)} took ${bowl.w} for ${bowl.r} in ${bowl.overs} overs.`);
   const game = balls[0]?.game ?? 1;
